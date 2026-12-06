@@ -1242,21 +1242,21 @@ def cats_interpretability_figures(cfg, data, frac_mal=0.4, warmup=5, seed=1):
     hi = hon[int(np.argmax([align[i] for i in hon]))]
     mi = bad[int(np.argmin([align[i] for i in bad]))]
     Mh, Mm = confusion(updates[hi]["weights"]), confusion(updates[mi]["weights"])
-    fig, ax = plt.subplots(1, 2, figsize=(10, 4.2))
+    fig, ax = plt.subplots(1, 2, figsize=(14, 6.5))
     for a, Mx, ttl, cid, ai in [(ax[0], Mh, "honest", cids[hi], align[hi]),
                                 (ax[1], Mm, "flagged (label-flip)", cids[mi], align[mi])]:
         im = a.imshow(Mx, cmap="Blues", vmin=0, vmax=1, aspect="auto")
         a.set_xticks(range(C)); a.set_yticks(range(C))
-        a.set_xticklabels(cnames, rotation=45, ha="right", fontsize=8)
-        a.set_yticklabels(cnames, fontsize=8)
-        a.set_xlabel("concept attended (model's choice)")
-        a.set_ylabel("true concept of probe flow")
-        a.set_title(f"client {cid} ({ttl})\nconcept alignment $a_i$={ai:.2f}")
+        a.set_xticklabels(cnames, rotation=45, ha="right", fontsize=11)
+        a.set_yticklabels(cnames, fontsize=11)
+        a.set_xlabel("concept attended (model's choice)", fontsize=13)
+        a.set_ylabel("true concept of probe flow", fontsize=13)
+        a.set_title(f"client {cid} ({ttl})\nconcept alignment $a_i$={ai:.2f}", fontsize=13)
         for ti in range(C):
             for pj in range(C):
                 if Mx[ti, pj] > 0.02:
                     a.text(pj, ti, f"{Mx[ti,pj]:.0%}", ha="center", va="center",
-                           fontsize=7, color="white" if Mx[ti, pj] > 0.5 else "black")
+                           fontsize=10, color="white" if Mx[ti, pj] > 0.5 else "black")
     plt.colorbar(im, ax=ax, fraction=0.025, pad=0.02, label="fraction of probe flows")
     plt.savefig("fig_cats_confusion.pdf", bbox_inches="tight"); plt.close()
     print(f"[cats figures] saved fig_cats_trust.pdf, fig_cats_confusion.pdf "
@@ -1280,15 +1280,27 @@ def make_plots(hist, preds, yte, C, sweep=None):
     ax2.grid(alpha=.3)
     plt.tight_layout(); plt.savefig("cats_convergence.png", dpi=130); plt.show()
 
-    # 2. confusion matrix
-    cm = confusion_matrix(yte, preds); fig, ax = plt.subplots(figsize=(5.5, 5))
-    im = ax.imshow(cm, cmap="Blues"); plt.colorbar(im, ax=ax)
+    # 2. confusion matrix (row-normalized, publication quality)
+    _cls = ["Normal","Analysis","Backdoor","DoS","Exploits","Fuzzers",
+            "Generic","Recon","Shell","Worms"][:C]
+    cm = confusion_matrix(yte, preds).astype(float)
+    cmn = cm / (cm.sum(1, keepdims=True) + 1e-9)
+    fig, ax = plt.subplots(figsize=(9, 8))
+    im = ax.imshow(cmn, cmap="Blues", vmin=0, vmax=1)
+    cb = plt.colorbar(im, ax=ax, fraction=0.046, pad=0.04); cb.set_label("row-normalized", fontsize=13)
+    ax.set_xticks(range(len(_cls))); ax.set_yticks(range(len(_cls)))
+    ax.set_xticklabels(_cls, rotation=45, ha="right", fontsize=12)
+    ax.set_yticklabels(_cls, fontsize=12)
     for i in range(len(cm)):
         for j in range(len(cm)):
-            ax.text(j, i, f"{cm[i, j]:,}", ha="center", va="center",
-                    color="white" if cm[i, j] > cm.max()/2 else "black", fontsize=8)
-    ax.set_xlabel("predicted"); ax.set_ylabel("true"); ax.set_title("Confusion matrix (test)")
-    plt.tight_layout(); plt.savefig("cats_confusion.png", dpi=130); plt.show()
+            if cm[i, j] > 0:
+                ax.text(j, i, f"{int(cm[i, j]):,}", ha="center", va="center",
+                        color="white" if cmn[i, j] > 0.5 else "black", fontsize=9)
+    ax.set_xlabel("Predicted", fontsize=14); ax.set_ylabel("True", fontsize=14)
+    ax.set_title("Confusion matrix (UNSW-NB15, official test split)", fontsize=14)
+    plt.tight_layout()
+    plt.savefig("cats_confusion.pdf", bbox_inches="tight")
+    plt.savefig("cats_confusion.png", dpi=200, bbox_inches="tight"); plt.show()
 
     # 3. robustness curve (3-way: plain / weight-trust / CATS)
     if sweep is not None:
